@@ -1,0 +1,6 @@
+.git
+.direnv
+themes
+public
+result
+.hugo_build.lock
