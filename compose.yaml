@@ -1,15 +1,46 @@
+x-site: &site
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: nezia-dev:latest
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 5s
+
 services:
   site:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: nezia-dev:latest
-    restart: unless-stopped
+    <<: *site
+    profiles:
+      - direct
     ports:
       - "${PORT:-8080}:80"
+
+  site-internal:
+    <<: *site
+    profiles:
+      - anubis
+    expose:
+      - "80"
+
+  anubis:
+    image: ghcr.io/techarohq/anubis:latest
+    restart: unless-stopped
+    profiles:
+      - anubis
+    depends_on:
+      - site-internal
+    environment:
+      BIND: ":8923"
+      TARGET: "http://site-internal:80"
+    ports:
+      - "${PORT:-8080}:8923"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
+      test: ["CMD", "anubis", "--healthcheck"]
+      interval: 5s
+      timeout: 30s
+      retries: 5
+      start_period: 500ms
